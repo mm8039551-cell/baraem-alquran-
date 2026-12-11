@@ -16,20 +16,63 @@ function filterSurahs(){
   const q=(input.value||"").trim();
   list.innerHTML=surahNames.map((n,i)=>({n,i}))
     .filter(x=>x.n.includes(q))
-    .map(x=>'<button type="button" class="surah" style="width:100%;border:0;background:white;text-align:right;font:inherit;color:inherit;cursor:pointer" onclick="playSurah('+(x.i+1)+')"><span>'+(x.i+1)+'. '+x.n+'</span><span>▶️ استمع</span></button>')
+    .map(x=>'<button type="button" class="surah" style="width:100%;border:0;background:white;text-align:right;font:inherit;color:inherit;cursor:pointer" onclick="playSurah('+(x.i+1)+')"><span>'+(x.i+1)+'. '+x.n+'</span><span>▶️ استمع واقرأ</span></button>')
     .join("");
+}
+function ensureReader(){
+  let reader=document.getElementById("ayahReader");
+  if(!reader){
+    reader=document.createElement("section");
+    reader.id="ayahReader";
+    reader.style.cssText="margin-top:14px;padding:14px;background:#fffdf5;border:1px solid #f0e5c7;border-radius:16px;line-height:2.2";
+    const audio=document.getElementById("quranAudio");
+    if(audio)audio.after(reader);
+    else {
+      const list=document.getElementById("surahs");
+      if(list)list.after(reader);
+    }
+  }
+  return reader;
+}
+async function loadAyahs(number){
+  const reader=ensureReader();
+  if(!reader)return;
+  reader.innerHTML='<div class="status">جاري تحميل آيات سورة '+surahNames[number-1]+'…</div>';
+  try{
+    const response=await fetch("https://api.alquran.cloud/v1/surah/"+number+"/quran-uthmani");
+    if(!response.ok)throw new Error("network");
+    const result=await response.json();
+    if(result.code!==200||!result.data||!Array.isArray(result.data.ayahs))throw new Error("data");
+    const title=document.createElement("h3");
+    title.textContent="سورة "+surahNames[number-1];
+    title.style.cssText="text-align:center;color:#087b55;margin:4px 0 12px";
+    reader.replaceChildren(title);
+    result.data.ayahs.forEach(ayah=>{
+      const line=document.createElement("p");
+      line.style.cssText="font-size:21px;text-align:justify;margin:12px 0;padding-bottom:10px;border-bottom:1px solid #eee8d8";
+      line.textContent=ayah.text+" ۞ "+ayah.numberInSurah;
+      reader.appendChild(line);
+    });
+    const credit=document.createElement("p");
+    credit.style.cssText="font-size:11px;color:#71877b;text-align:center";
+    credit.textContent="النص القرآني: Quran Cloud، برسم المصحف العثماني.";
+    reader.appendChild(credit);
+  }catch(e){
+    reader.innerHTML='<div class="status">تعذّر تحميل الآيات. تأكد من الإنترنت ثم اختر السورة مرة أخرى.</div>';
+  }
 }
 function playSurah(number){
   activeSurah=number;
   const audio=document.getElementById("quranAudio");
   const status=document.getElementById("quranStatus");
   const repeatStatus=document.getElementById("repeatStatus");
+  loadAyahs(number);
   if(!audio){if(status)status.textContent="مشغل الصوت غير جاهز. حدّث الصفحة وحاول مرة أخرى.";return;}
   const file=String(number).padStart(3,"0")+".mp3";
   audio.src="https://server11.mp3quran.net/yasser/"+file;
   audio.load();
   if(status)status.textContent="جاري تشغيل سورة "+surahNames[number-1]+" بصوت الشيخ ياسر الدوسري.";
-  if(repeatStatus)repeatStatus.textContent="السورة المختارة: "+surahNames[number-1]+". اضغط تشغيل التلاوة للاستماع.";
+  if(repeatStatus)repeatStatus.textContent="السورة المختارة: "+surahNames[number-1]+".";
   audio.play().catch(()=>{
     if(status)status.textContent="اضغط زر التشغيل داخل مشغل الصوت. تأكد من اتصال الإنترنت.";
   });
@@ -80,12 +123,12 @@ document.addEventListener("DOMContentLoaded",()=>{
     audio.id="quranAudio";audio.controls=true;audio.preload="none";audio.style.width="100%";
     const status=document.createElement("div");
     status.id="quranStatus";status.className="status";
-    status.textContent="اختار أي سورة من القائمة واضغط استمع. يلزم اتصال بالإنترنت.";
+    status.textContent="اختار أي سورة من القائمة للاستماع وقراءة الآيات. يلزم اتصال بالإنترنت.";
     const list=document.getElementById("surahs");
     if(list)list.after(audio,status);
   }
   const hint=document.querySelector("#quran p.hint");
-  if(hint)hint.textContent="اختار أي سورة من سور القرآن الـ114 واستمع إليها بصوت الشيخ ياسر الدوسري. يلزم اتصال بالإنترنت.";
+  if(hint)hint.textContent="اختار أي سورة من سور القرآن الـ114 للاستماع وقراءة الآيات. يلزم اتصال بالإنترنت.";
   const repeatHint=document.querySelector("#repeat p.hint");
   if(repeatHint)repeatHint.textContent="اختار سورة من قائمة القرآن الكريم أولًا، ثم اضغط تشغيل التلاوة وكرر ما تسمعه.";
   filterSurahs();refreshStars();
