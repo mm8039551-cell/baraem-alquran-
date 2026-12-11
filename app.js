@@ -1,5 +1,6 @@
 const surahNames=["الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس","هود","يوسف","الرعد","إبراهيم","الحجر","النحل","الإسراء","الكهف","مريم","طه","الأنبياء","الحج","المؤمنون","النور","الفرقان","الشعراء","النمل","القصص","العنكبوت","الروم","لقمان","السجدة","الأحزاب","سبأ","فاطر","يس","الصافات","ص","الزمر","غافر","فصلت","الشورى","الزخرف","الدخان","الجاثية","الأحقاف","محمد","الفتح","الحجرات","ق","الذاريات","الطور","النجم","القمر","الرحمن","الواقعة","الحديد","المجادلة","الحشر","الممتحنة","الصف","الجمعة","المنافقون","التغابن","الطلاق","التحريم","الملك","القلم","الحاقة","المعارج","نوح","الجن","المزمل","المدثر","القيامة","الإنسان","المرسلات","النبأ","النازعات","عبس","التكوير","الانفطار","المطففين","الانشقاق","البروج","الطارق","الأعلى","الغاشية","الفجر","البلد","الشمس","الليل","الضحى","الشرح","التين","العلق","القدر","البينة","الزلزلة","العاديات","القارعة","التكاثر","العصر","الهمزة","الفيل","قريش","الماعون","الكوثر","الكافرون","النصر","المسد","الإخلاص","الفلق","الناس"];
-let recorder=null,chunks=[];
+let recorder=null,chunks=[],activeSurah=1;
+
 function show(id){
   document.querySelectorAll("main>.panel").forEach(x=>x.classList.remove("active"));
   const homePanel=document.getElementById("home");
@@ -8,17 +9,39 @@ function show(id){
   refreshStars();
 }
 function home(){show("home");}
+
 function filterSurahs(){
   const input=document.getElementById("search"),list=document.getElementById("surahs");
   if(!input||!list)return;
   const q=(input.value||"").trim();
-  list.innerHTML=surahNames.map((n,i)=>({n,i})).filter(x=>x.n.includes(q)).map(x=>'<div class="surah"><span>'+(x.i+1)+'. '+x.n+'</span><span>📖</span></div>').join("");
+  list.innerHTML=surahNames.map((n,i)=>({n,i}))
+    .filter(x=>x.n.includes(q))
+    .map(x=>'<button type="button" class="surah" style="width:100%;border:0;background:white;text-align:right;font:inherit;color:inherit;cursor:pointer" onclick="playSurah('+(x.i+1)+')"><span>'+(x.i+1)+'. '+x.n+'</span><span>▶️ استمع</span></button>')
+    .join("");
+}
+function playSurah(number){
+  activeSurah=number;
+  const audio=document.getElementById("quranAudio");
+  const status=document.getElementById("quranStatus");
+  const repeatStatus=document.getElementById("repeatStatus");
+  if(!audio){if(status)status.textContent="مشغل الصوت غير جاهز. حدّث الصفحة وحاول مرة أخرى.";return;}
+  const file=String(number).padStart(3,"0")+".mp3";
+  audio.src="https://server11.mp3quran.net/yasser/"+file;
+  audio.load();
+  if(status)status.textContent="جاري تشغيل سورة "+surahNames[number-1]+" بصوت الشيخ ياسر الدوسري.";
+  if(repeatStatus)repeatStatus.textContent="السورة المختارة: "+surahNames[number-1]+". اضغط تشغيل التلاوة للاستماع.";
+  audio.play().catch(()=>{
+    if(status)status.textContent="اضغط زر التشغيل داخل مشغل الصوت. تأكد من اتصال الإنترنت.";
+  });
 }
 function say(msg){
   const status=document.getElementById("repeatStatus");
-  if(status)status.textContent=msg||"اضغط تشغيل داخل مشغل الصوت.";
+  if(status)status.textContent=msg||"جاري تشغيل السورة المختارة.";
   const audio=document.getElementById("quranAudio");
-  if(audio)audio.play().catch(()=>{if(status)status.textContent="اضغط زر التشغيل داخل مشغل الصوت.";});
+  if(audio){
+    if(!audio.src)audio.src="https://server11.mp3quran.net/yasser/"+String(activeSurah).padStart(3,"0")+".mp3";
+    audio.play().catch(()=>{if(status)status.textContent="اضغط تشغيل داخل مشغل الصوت وتأكد من الإنترنت.";});
+  }
 }
 function refreshStars(){
   const n=Number(localStorage.getItem("baraemStars")||0);
@@ -51,17 +74,19 @@ function stopRec(){
 document.addEventListener("DOMContentLoaded",()=>{
   const chosen=document.getElementById("chosen");
   if(chosen)chosen.innerHTML=surahNames.map((n,i)=>'<option value="'+(i+1)+'">'+(i+1)+'. '+n+'</option>').join("");
-  const repeat=document.getElementById("repeat");
-  if(repeat&&!document.getElementById("quranAudio")){
-    const p=repeat.querySelector("p.hint");
-    if(p){p.textContent="استمع إلى الجزء الصوتي المتاح من سورة البقرة بصوت الشيخ ياسر الدوسري، ثم كرر ما تسمعه.";}
+  const quran=document.getElementById("quran");
+  if(quran&&!document.getElementById("quranAudio")){
     const audio=document.createElement("audio");
-    audio.id="quranAudio";audio.controls=true;audio.preload="metadata";
-    const source=document.createElement("source");
-    source.src="./baqarah_part_00.mp3";source.type="audio/mpeg";
-    audio.appendChild(source);
-    const note=document.createElement("p");note.className="hint";note.textContent="هذا هو الجزء الصوتي الموجود حاليًا فقط، وسنضيف بقية السورة على أجزاء.";
-    if(p)p.after(audio,note);else repeat.appendChild(audio);
+    audio.id="quranAudio";audio.controls=true;audio.preload="none";audio.style.width="100%";
+    const status=document.createElement("div");
+    status.id="quranStatus";status.className="status";
+    status.textContent="اختار أي سورة من القائمة واضغط استمع. يلزم اتصال بالإنترنت.";
+    const list=document.getElementById("surahs");
+    if(list)list.after(audio,status);
   }
+  const hint=document.querySelector("#quran p.hint");
+  if(hint)hint.textContent="اختار أي سورة من سور القرآن الـ114 واستمع إليها بصوت الشيخ ياسر الدوسري. يلزم اتصال بالإنترنت.";
+  const repeatHint=document.querySelector("#repeat p.hint");
+  if(repeatHint)repeatHint.textContent="اختار سورة من قائمة القرآن الكريم أولًا، ثم اضغط تشغيل التلاوة وكرر ما تسمعه.";
   filterSurahs();refreshStars();
 });
